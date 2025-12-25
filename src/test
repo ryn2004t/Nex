@@ -1,0 +1,1860 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  LayoutDashboard, Calendar, Users, History, Tag, Settings, 
+  LogOut, ChevronLeft, Menu, Bell, Search, Star, CheckCircle,
+  Plus, Eye, Trash2, X, Image, UserPlus, Video,AlertTriangle, AlertCircle,
+  Edit2, Clock, MapPin, Phone, Mail
+} from 'lucide-react';
+
+const API_BASE_URL = 'http://localhost:8000';
+
+/**
+ * MechanicDashboard Component
+ * 
+ * Expected user object structure:
+ * {
+ *   accID: number,
+ *   accUserName: string,
+ *   accountEmail: string,
+ *   accPhoneNumber: string,
+ *   Role: number (should be 2 for mechanic)
+ * }
+ */
+const MechanicDashboard = ({ user, onLogout }) => {
+  const [currentUser, setCurrentUser] = useState(user);
+  const [activePage, setActivePage] = useState('dashboard');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [notification, setNotification] = useState(null);
+
+  const [dashboardData, setDashboardData] = useState(null);
+  const [appointments, setAppointments] = useState([]);
+  const [customers, setCustomers] = useState([]);
+  const [services, setServices] = useState([]);
+  const [offers, setOffers] = useState([]);
+  const [reminders, setReminders] = useState([]);
+  const [workshopSettings, setWorkshopSettings] = useState(null);
+
+  useEffect(() => { if (user) setCurrentUser(user); }, [user]);
+  useEffect(() => { if (currentUser) loadData(); }, [activePage, currentUser]);
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const mechanicId = currentUser?.accID;
+      switch (activePage) {
+        case 'dashboard':
+          const dashRes = await fetch(`${API_BASE_URL}/mechanic/dashboard.php?mechanicId=${mechanicId}`);
+          const dashData = await dashRes.json();
+          if (dashData.success) setDashboardData(dashData.data);
+          break;
+        case 'appointments':
+          const aptRes = await fetch(`${API_BASE_URL}/mechanic/appointments.php?mechanicId=${mechanicId}`);
+          const aptData = await aptRes.json();
+          if (aptData.success) setAppointments(aptData.data || []);
+          break;
+        case 'customers':
+          const custRes = await fetch(`${API_BASE_URL}/mechanic/customers.php?mechanicId=${mechanicId}`);
+          const custData = await custRes.json();
+          if (custData.success) setCustomers(custData.data || []);
+          break;
+        case 'services':
+          const srvRes = await fetch(`${API_BASE_URL}/mechanic/services.php?mechanicId=${mechanicId}`);
+          const srvData = await srvRes.json();
+          if (srvData.success) setServices(srvData.data || []);
+          break;
+        case 'offers':
+          const offRes = await fetch(`${API_BASE_URL}/mechanic/offers.php?mechanicId=${mechanicId}`);
+          const offData = await offRes.json();
+          if (offData.success) setOffers(offData.data || []);
+          break;
+        case 'reminders':
+          const remRes = await fetch(`${API_BASE_URL}/mechanic/reminders.php?mechanicId=${mechanicId}`);
+          const remData = await remRes.json();
+          if (remData.success) setReminders(remData.data || []);
+          break;
+        case 'settings':
+          const setRes = await fetch(`${API_BASE_URL}/mechanic/workshop.php?mechanicId=${mechanicId}`);
+          const setData = await setRes.json();
+          if (setData.success) setWorkshopSettings(setData.data);
+          break;
+      }
+    } catch (error) { console.error('Error loading data:', error); }
+    setLoading(false);
+  };
+
+  const showNotification = (message, type = 'success') => {
+    setNotification({ message, type });
+    setTimeout(() => setNotification(null), 3000);
+  };
+
+  const handleLogout = () => {
+    if (onLogout) onLogout();
+    else { localStorage.removeItem('nexfixUser'); localStorage.removeItem('nexfixToken'); window.location.reload(); }
+  };
+
+  const navItems = [
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'appointments', label: 'My Appointments', icon: Calendar },
+    { id: 'customers', label: 'My Customers', icon: Users },
+    { id: 'services', label: 'Service History', icon: History },
+    { id: 'media', label: 'Upload Media', icon: Image },
+    { id: 'offers', label: 'Send Offers', icon: Tag },
+    { id: 'reminders', label: 'Reminders', icon: Bell },
+    { id: 'settings', label: 'Workshop Settings', icon: Settings },
+  ];
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-yellow-50/50 to-orange-50/30 flex flex-col">
+      {notification && (
+        <div className={`fixed top-4 right-4 z-50 px-6 py-3 rounded-xl shadow-lg ${notification.type === 'error' ? 'bg-red-500' : 'bg-green-500'} text-white flex items-center gap-2`}>
+          {notification.type === 'error' ? <AlertCircle size={18} /> : <CheckCircle size={18} />}
+          {notification.message}
+        </div>
+      )}
+
+      {mobileSidebarOpen && <div className="fixed inset-0 bg-black/50 z-30 lg:hidden" onClick={() => setMobileSidebarOpen(false)} />}
+
+      <aside className={`fixed left-0 top-0 h-full bg-yellow-50 border-r border-yellow-100 transition-all duration-300 z-40 flex flex-col ${sidebarCollapsed ? 'w-20' : 'w-64'} ${mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
+        <div className="p-4 border-b border-yellow-100">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-yellow-400 rounded-xl flex items-center justify-center">
+              <span className="text-lg font-bold text-white">N</span>
+            </div>
+            {!sidebarCollapsed && <div><h1 className="font-bold text-gray-800">NEXFIX</h1><p className="text-xs text-gray-500">Mechanic Portal</p></div>}
+            <button onClick={() => setSidebarCollapsed(!sidebarCollapsed)} className="ml-auto p-2 hover:bg-yellow-100 rounded-lg hidden lg:block">
+              <ChevronLeft className={`w-5 h-5 text-gray-600 transition-transform ${sidebarCollapsed ? 'rotate-180' : ''}`} />
+            </button>
+          </div>
+        </div>
+
+        <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
+          {navItems.map((item) => (
+            <button key={item.id} onClick={() => { setActivePage(item.id); setMobileSidebarOpen(false); }}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${activePage === item.id ? 'bg-yellow-400 text-gray-900 shadow-lg' : 'text-gray-600 hover:bg-yellow-100'}`}>
+              <item.icon size={20} />
+              {!sidebarCollapsed && <span className="font-medium">{item.label}</span>}
+            </button>
+          ))}
+        </nav>
+
+        <div className="p-4 border-t border-yellow-100">
+          <button onClick={handleLogout} className="flex items-center gap-2 px-4 py-3 text-gray-600 hover:bg-red-50 hover:text-red-600 rounded-xl w-full">
+            <LogOut size={18} />
+            {!sidebarCollapsed && <span className="font-medium">Logout</span>}
+          </button>
+        </div>
+
+        {!sidebarCollapsed && (
+          <div className="p-4 border-t border-yellow-100 text-center">
+            <p className="text-xs text-gray-500">Contact</p>
+            <p className="text-xs text-yellow-600">{currentUser?.accountEmail || 'N/A'}</p>
+            <p className="text-xs text-gray-500">{currentUser?.accPhoneNumber || 'N/A'}</p>
+            <a href="https://its4solution.com" target="_blank" rel="noopener noreferrer" className="text-xs text-blue-500 hover:underline mt-2 block">
+              Developed by ITS4Solution.com
+            </a>
+          </div>
+        )}
+      </aside>
+
+      <main className={`flex-1 flex flex-col transition-all duration-300 ${sidebarCollapsed ? 'lg:ml-20' : 'lg:ml-64'}`}>
+        <header className="bg-white/80 backdrop-blur-sm border-b border-gray-100 px-6 py-4 sticky top-0 z-30">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <button onClick={() => setMobileSidebarOpen(true)} className="lg:hidden p-2 hover:bg-gray-100 rounded-lg">
+                <Menu size={20} className="text-gray-600" />
+              </button>
+              <div>
+                <h2 className="text-lg font-semibold text-gray-800">{currentUser?.accUserName || 'Mechanic'}</h2>
+                <p className="text-sm text-gray-500">{workshopSettings?.workshopName || 'My Workshop'}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-4">
+              <button className="p-2 hover:bg-gray-100 rounded-xl relative">
+                <Bell size={18} className="text-gray-600" />
+                <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
+              </button>
+              <div className="hidden lg:flex items-center gap-3 pl-4 border-l border-gray-200">
+                <div className="w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
+                  <span className="font-bold text-yellow-600">{currentUser?.accUserName?.charAt(0) || 'M'}</span>
+                </div>
+                <div>
+                  <span className="font-medium text-gray-700 block">{currentUser?.accUserName}</span>
+                  <button onClick={handleLogout} className="text-xs text-red-500 hover:underline">Logout</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <div className="flex-1 p-6">
+          {loading ? (
+            <div className="flex items-center justify-center h-64">
+              <div className="w-8 h-8 border-4 border-yellow-400 border-t-transparent rounded-full animate-spin"></div>
+            </div>
+          ) : (
+            <>
+              {activePage === 'dashboard' && <DashboardPage data={dashboardData} mechanicId={currentUser?.accID} />}
+              {activePage === 'appointments' && <AppointmentsPage appointments={appointments} customers={customers} onRefresh={loadData} showNotification={showNotification} mechanicId={currentUser?.accID} />}
+              {activePage === 'customers' && <CustomersPage customers={customers} mechanicId={currentUser?.accID} onRefresh={loadData} showNotification={showNotification} />}
+              {activePage === 'services' && <ServiceHistoryPage services={services} mechanicId={currentUser?.accID} onRefresh={loadData} showNotification={showNotification} />}
+              {activePage === 'media' && <UploadMediaPage mechanicId={currentUser?.accID} showNotification={showNotification} />}
+              {activePage === 'offers' && <OffersPage offers={offers} mechanicId={currentUser?.accID} onRefresh={loadData} showNotification={showNotification} />}
+              {activePage === 'reminders' && <ReminderPage mechanicId={currentUser?.accID} showNotification={showNotification} />}
+              {activePage === 'settings' && <WorkshopSettingsPage settings={workshopSettings} mechanicId={currentUser?.accID} onRefresh={loadData} showNotification={showNotification} />}
+            </>
+          )}
+        </div>
+
+        {/* Footer */}
+        <footer className="bg-yellow-50 border-t border-yellow-200 p-4 text-center">
+          <p className="text-sm text-gray-600">
+            <span className="font-medium">Contact:</span> {currentUser?.accountEmail || 'N/A'} | {currentUser?.accPhoneNumber || 'N/A'}
+          </p>
+          <a href="https://its4solution.com" target="_blank" rel="noopener noreferrer" className="text-xs text-blue-500 hover:underline mt-1 inline-block">
+            Developed by ITS4Solution.com
+          </a>
+        </footer>
+      </main>
+    </div>
+  );
+};
+
+// DASHBOARD PAGE - Shows only TODAY's appointments
+const DashboardPage = ({ data, mechanicId }) => {
+  const [todayAppointments, setTodayAppointments] = useState([]);
+
+  useEffect(() => {
+    const loadToday = async () => {
+      try {
+        const today = new Date().toISOString().split('T')[0];
+        const response = await fetch(`${API_BASE_URL}/mechanic/appointments.php?mechanicId=${mechanicId}&date=${today}`);
+        const result = await response.json();
+        if (result.success) setTodayAppointments(result.data || []);
+      } catch (error) { console.error('Error:', error); }
+    };
+    if (mechanicId) loadToday();
+  }, [mechanicId]);
+
+  const stats = [
+    { label: "Total Customers", value: data?.totalCustomers || 0, icon: Users, color: 'bg-blue-100 text-blue-600' },
+    { label: "Total Appointments", value: `${todayAppointments.length} for today`, icon: Calendar, color: 'bg-yellow-100 text-yellow-600' },
+    { label: 'Services Completed', value: data?.completedServices || 0, icon: CheckCircle, color: 'bg-green-100 text-green-600' },
+  ];
+
+  const getStatusBadge = (status) => {
+    if (status === 2) return <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-medium">In Progress</span>;
+    if (status === 3) return <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">Done</span>;
+    return <span className="px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-xs font-medium">Scheduled</span>;
+  };
+
+  return (
+    <div className="space-y-6">
+      <div><h1 className="text-2xl font-bold text-yellow-600">Dashboard</h1><p className="text-sm text-gray-500 mt-1">Overview of your workshop activity</p></div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+        {stats.map((stat, i) => (
+          <div key={i} className="bg-white rounded-2xl p-6 border border-yellow-200 shadow-sm">
+            <div className="flex items-center justify-between mb-4">
+              <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${stat.color}`}><stat.icon size={24} /></div>
+            </div>
+            <p className="text-sm text-gray-600 mb-1">{stat.label}</p>
+            <p className="text-3xl font-bold text-gray-800">{stat.value}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="bg-white rounded-2xl border border-yellow-200 overflow-hidden">
+        <div className="p-6 border-b border-yellow-100"><h2 className="text-xl font-semibold text-yellow-600">Today's Appointments</h2></div>
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead className="bg-yellow-50"><tr>
+              <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Customer Name</th>
+              <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Time</th>
+              <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Status</th>
+            </tr></thead>
+            <tbody>
+              {todayAppointments.length > 0 ? todayAppointments.map((apt, i) => (
+                <tr key={i} className="border-t border-yellow-50 hover:bg-yellow-50/30">
+                  <td className="px-6 py-4 font-medium text-gray-800">{apt.customerName || 'N/A'}</td>
+                  <td className="px-6 py-4 text-gray-600">{apt.appointmentTime || 'N/A'}</td>
+                  <td className="px-6 py-4">{getStatusBadge(apt.appointmentStatus)}</td>
+                </tr>
+              )) : (
+                <tr><td colSpan="3" className="px-6 py-12 text-center text-gray-500"><Calendar className="mx-auto mb-4 text-gray-300" size={48} /><p>No appointments scheduled for today</p></td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// APPOINTMENTS PAGE - With Edit and Delete buttons
+const AppointmentsPage = ({ appointments, customers, onRefresh, showNotification, mechanicId }) => {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [dateFilter, setDateFilter] = useState('');
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [showServiceModal, setShowServiceModal] = useState(false);
+  const [selectedAppointment, setSelectedAppointment] = useState(null);
+  const [editingAppointment, setEditingAppointment] = useState(null);
+
+  const filteredAppointments = Array.isArray(appointments) ? appointments.filter(a => {
+    const matchesSearch = a.customerName?.toLowerCase().includes(searchTerm.toLowerCase()) || a.vehicleInfo?.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesDate = !dateFilter || a.appointmentDate === dateFilter;
+    return matchesSearch && matchesDate;
+  }) : [];
+
+  const handleEdit = (appointment) => {
+    setEditingAppointment(appointment);
+    setShowAddModal(true);
+  };
+
+  const handleDelete = async (appointmentId) => {
+    if (!window.confirm('Are you sure you want to delete this appointment?')) return;
+    try {
+      const res = await fetch(`${API_BASE_URL}/mechanic/appointments.php?id=${appointmentId}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (data.success) { showNotification('Appointment deleted'); onRefresh(); }
+      else showNotification(data.message || 'Error deleting', 'error');
+    } catch (e) { showNotification('Error deleting appointment', 'error'); }
+  };
+
+  const handleStartService = (appointment) => {
+    setSelectedAppointment(appointment);
+    setShowServiceModal(true);
+  };
+
+  const getStatusBadge = (status) => {
+    const config = { 1: { label: 'Scheduled', bg: 'bg-gray-100', text: 'text-gray-700' }, 2: { label: 'In Progress', bg: 'bg-blue-100', text: 'text-blue-700' }, 3: { label: 'Completed', bg: 'bg-green-100', text: 'text-green-700' } };
+    const s = config[status] || config[1];
+    return <span className={`px-3 py-1 rounded-full text-xs font-medium ${s.bg} ${s.text}`}>{s.label}</span>;
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div><h1 className="text-2xl font-bold text-yellow-600">My Appointments</h1><p className="text-sm text-gray-500 mt-1">Manage your scheduled appointments</p></div>
+        <button onClick={() => { setEditingAppointment(null); setShowAddModal(true); }} className="flex items-center gap-2 px-6 py-3 bg-yellow-400 text-gray-900 rounded-xl font-medium hover:bg-yellow-500"><Plus size={20} />Add Appointment</button>
+      </div>
+
+      <div className="bg-white rounded-2xl p-4 border border-yellow-100 flex flex-col sm:flex-row gap-4">
+        <div className="relative flex-1">
+          <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
+          <input type="text" placeholder="Search appointments..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full pl-12 pr-4 py-3 border border-yellow-200 rounded-xl" />
+        </div>
+        <div className="flex items-center gap-2">
+          <Calendar size={18} className="text-gray-500" />
+          <input type="date" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} className="px-4 py-3 border border-yellow-200 rounded-xl" />
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-yellow-100 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead className="bg-yellow-50 border-b border-yellow-100"><tr>
+              <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Customer</th>
+              <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Vehicle</th>
+              <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Service</th>
+              <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Date</th>
+              <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Time</th>
+              <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Status</th>
+              <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Actions</th>
+            </tr></thead>
+            <tbody>
+              {filteredAppointments.map((apt, i) => (
+                <tr key={i} className="border-b border-yellow-50 hover:bg-yellow-50/30">
+                  <td className="px-6 py-4 font-medium text-gray-800">{apt.customerName || 'N/A'}</td>
+                  <td className="px-6 py-4 text-gray-600">{apt.vehicleInfo || 'N/A'}</td>
+                  <td className="px-6 py-4 text-gray-600">{apt.serviceType || 'General'}</td>
+                  <td className="px-6 py-4 text-gray-600">{apt.appointmentDate}</td>
+                  <td className="px-6 py-4 text-gray-600">{apt.appointmentTime}</td>
+                  <td className="px-6 py-4">{getStatusBadge(apt.appointmentStatus)}</td>
+                  <td className="px-6 py-4">
+                    <div className="flex items-center gap-2">
+                      {apt.appointmentStatus !== 3 && (
+                        <button onClick={() => handleStartService(apt)} className="px-3 py-1.5 bg-yellow-400 text-gray-900 rounded-lg text-sm font-medium hover:bg-yellow-500">Start Service</button>
+                      )}
+                      <button onClick={() => handleEdit(apt)} className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg" title="Edit"><Edit2 size={16} /></button>
+                      <button onClick={() => handleDelete(apt.appointmentID)} className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg" title="Delete"><Trash2 size={16} /></button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {filteredAppointments.length === 0 && <div className="text-center py-12 text-gray-500"><Calendar className="mx-auto mb-4 text-gray-300" size={48} /><p>No appointments found</p></div>}
+        </div>
+      </div>
+
+      {showAddModal && <AddAppointmentModal mechanicId={mechanicId} customers={customers} editingAppointment={editingAppointment} onClose={() => { setShowAddModal(false); setEditingAppointment(null); }} onSuccess={() => { showNotification(editingAppointment ? 'Appointment updated' : 'Appointment added'); setShowAddModal(false); setEditingAppointment(null); onRefresh(); }} showNotification={showNotification} />}
+      {showServiceModal && selectedAppointment && <StartServiceModal appointment={selectedAppointment} mechanicId={mechanicId} onClose={() => { setShowServiceModal(false); setSelectedAppointment(null); }} onSuccess={() => { showNotification('Service started'); setShowServiceModal(false); setSelectedAppointment(null); onRefresh(); }} showNotification={showNotification} />}
+    </div>
+  );
+};
+
+// ADD/EDIT APPOINTMENT MODAL
+const AddAppointmentModal = ({ mechanicId, customers, editingAppointment, onClose, onSuccess, showNotification }) => {
+  const [activeTab, setActiveTab] = useState('customer');
+  const [loading, setLoading] = useState(false);
+  const [searchCustomer, setSearchCustomer] = useState('');
+  const [selectedCustomer, setSelectedCustomer] = useState(null);
+  const [showNewCustomer, setShowNewCustomer] = useState(false);
+  const [brands, setBrands] = useState([]);
+  const [colors, setColors] = useState([]);
+  const [fuelTypes, setFuelTypes] = useState([]);
+
+  const [customerData, setCustomerData] = useState({ name: '', email: '', password: '', phone: '', isActive: true });
+  const [appointmentData, setAppointmentData] = useState({ date: '', time: '', status: 1 });
+  const [vehicleData, setVehicleData] = useState({ categoryId: '', brandId: '', model: '', year: '', plateNumber: '', notes: '', mileage: '', fuelTypeId: '', colorId: '' });
+  const [serviceOrderData, setServiceOrderData] = useState({ title: '', description: '' });
+
+  useEffect(() => {
+    loadLookup();
+    if (editingAppointment) {
+      setAppointmentData({ date: editingAppointment.appointmentDate || '', time: editingAppointment.appointmentTime || '', status: editingAppointment.appointmentStatus || 1 });
+      setSelectedCustomer({ customerId: editingAppointment.customerId, customerName: editingAppointment.customerName });
+      setSearchCustomer(editingAppointment.customerName || '');
+    }
+  }, [editingAppointment]);
+
+  const loadLookup = async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/mechanic/lookup.php`);
+      const data = await res.json();
+      if (data.success) { setBrands(data.data.brands || []); setColors(data.data.colors || []); setFuelTypes(data.data.fuelTypes || []); }
+    } catch (e) { console.error(e); }
+  };
+
+  const filteredCustomers = Array.isArray(customers) ? customers.filter(c => c.customerName?.toLowerCase().includes(searchCustomer.toLowerCase())) : [];
+
+  const handleSave = async () => {
+    if (!selectedCustomer && !showNewCustomer) { showNotification('Please select or create a customer', 'error'); return; }
+    if (!appointmentData.date) { showNotification('Please select a date', 'error'); return; }
+    if (!appointmentData.time) { showNotification('Please select a time', 'error'); return; }
+
+    setLoading(true);
+    try {
+      const payload = { mechanicId, customerId: selectedCustomer?.customerId || selectedCustomer?.accID, appointmentDate: appointmentData.date, appointmentTime: appointmentData.time, appointmentStatus: appointmentData.status, vehicle: vehicleData, serviceOrder: serviceOrderData, newCustomer: showNewCustomer ? customerData : null };
+      const url = editingAppointment ? `${API_BASE_URL}/mechanic/appointments.php?id=${editingAppointment.appointmentID}` : `${API_BASE_URL}/mechanic/appointments.php`;
+      const res = await fetch(url, { method: editingAppointment ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const result = await res.json();
+      if (result.success) onSuccess(); else showNotification(result.message || 'Error saving appointment', 'error');
+    } catch (e) { showNotification('Error saving appointment', 'error'); }
+    setLoading(false);
+  };
+
+  const currentYear = new Date().getFullYear();
+  const yearOptions = Array.from({ length: currentYear - 1989 }, (_, i) => currentYear - i);
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
+        <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+          <h2 className="text-xl font-bold text-gray-800">{editingAppointment ? 'Edit Appointment' : 'Add Appointment'}</h2>
+          <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-lg"><X size={24} /></button>
+        </div>
+
+        <div className="px-6 border-b border-gray-200">
+          <div className="flex">
+            {['customer', 'vehicle', 'service'].map(tab => (
+              <button key={tab} onClick={() => setActiveTab(tab)} className={`px-6 py-3 font-medium border-b-2 capitalize ${activeTab === tab ? 'border-yellow-400 text-yellow-600 bg-yellow-50' : 'border-transparent text-gray-500'}`}>
+                {tab === 'service' ? 'Service Order' : tab}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-6">
+          {activeTab === 'customer' && (
+            <div className="space-y-6">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Search Customer</label>
+                <div className="relative">
+                  <input type="text" placeholder="Search..." value={searchCustomer} onChange={(e) => { setSearchCustomer(e.target.value); setSelectedCustomer(null); }} className="w-full px-4 py-3 border border-gray-200 rounded-xl" />
+                  <button onClick={() => setShowNewCustomer(true)} className="absolute right-2 top-1/2 -translate-y-1/2 px-3 py-1 bg-yellow-100 text-yellow-700 rounded-lg text-sm">+ New</button>
+                </div>
+                {searchCustomer && !selectedCustomer && (
+                  <div className="mt-2 border border-gray-200 rounded-xl max-h-40 overflow-y-auto">
+                    {filteredCustomers.map((c, i) => (
+                      <button key={i} onClick={() => { setSelectedCustomer(c); setSearchCustomer(c.customerName); setShowNewCustomer(false); }} className="w-full px-4 py-2 text-left hover:bg-yellow-50 border-b last:border-b-0">
+                        <p className="font-medium">{c.customerName}</p><p className="text-sm text-gray-500">{c.email}</p>
+                      </button>
+                    ))}
+                    {filteredCustomers.length === 0 && <p className="px-4 py-3 text-gray-500 text-center">No customers found</p>}
+                  </div>
+                )}
+                {selectedCustomer && <div className="mt-2 p-3 bg-green-50 border border-green-200 rounded-xl"><p className="font-medium text-green-800">Selected: {selectedCustomer.customerName}</p></div>}
+              </div>
+
+              {showNewCustomer && (
+                <div className="bg-yellow-50 p-4 rounded-xl space-y-4">
+                  <h3 className="font-semibold text-yellow-700">New Customer</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input type="text" placeholder="Name *" value={customerData.name} onChange={(e) => setCustomerData({...customerData, name: e.target.value})} className="px-4 py-3 border border-gray-200 rounded-xl" />
+                    <input type="email" placeholder="Email *" value={customerData.email} onChange={(e) => setCustomerData({...customerData, email: e.target.value})} className="px-4 py-3 border border-gray-200 rounded-xl" />
+                    <input type="password" placeholder="Password *" value={customerData.password} onChange={(e) => setCustomerData({...customerData, password: e.target.value})} className="px-4 py-3 border border-gray-200 rounded-xl" />
+                    <input type="tel" placeholder="Phone" value={customerData.phone} onChange={(e) => setCustomerData({...customerData, phone: e.target.value})} className="px-4 py-3 border border-gray-200 rounded-xl" />
+                  </div>
+                  <div className="flex items-center gap-4"><span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm">Role = 3</span><label className="flex items-center gap-2"><input type="checkbox" checked={customerData.isActive} onChange={(e) => setCustomerData({...customerData, isActive: e.target.checked})} className="w-4 h-4" /><span className="text-sm">Active</span></label></div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div><label className="block text-sm font-medium text-gray-700 mb-2">Date <span className="text-red-500">*</span></label><input type="date" value={appointmentData.date} onChange={(e) => setAppointmentData({...appointmentData, date: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl" required /></div>
+                <div><label className="block text-sm font-medium text-gray-700 mb-2">Time <span className="text-red-500">*</span></label><input type="time" value={appointmentData.time} onChange={(e) => setAppointmentData({...appointmentData, time: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl" required /></div>
+              </div>
+              <div><label className="block text-sm font-medium text-gray-700 mb-2">Status</label><select value={appointmentData.status} onChange={(e) => setAppointmentData({...appointmentData, status: parseInt(e.target.value)})} className="w-full px-4 py-3 border border-gray-200 rounded-xl"><option value={1}>Scheduled</option><option value={2}>In Progress</option><option value={3}>Completed</option></select></div>
+            </div>
+          )}
+
+          {activeTab === 'vehicle' && (
+            <div className="space-y-6">
+              <h3 className="font-semibold text-gray-800">Vehicle Information</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div><label className="block text-sm font-medium text-gray-700 mb-2">Category</label><select value={vehicleData.categoryId} onChange={(e) => setVehicleData({...vehicleData, categoryId: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl"><option value="">Select...</option><option value="suv">SUV</option><option value="sedan">Sedan</option><option value="truck">Truck</option></select></div>
+                <div><label className="block text-sm font-medium text-gray-700 mb-2">Brand</label><select value={vehicleData.brandId} onChange={(e) => setVehicleData({...vehicleData, brandId: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl"><option value="">Select...</option>{brands.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
+                <div><label className="block text-sm font-medium text-gray-700 mb-2">Factory Year</label><select value={vehicleData.year} onChange={(e) => setVehicleData({...vehicleData, year: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl"><option value="">Select...</option>{yearOptions.map(y => <option key={y} value={y}>{y}</option>)}</select></div>
+                <div><label className="block text-sm font-medium text-gray-700 mb-2">Model</label><input type="text" value={vehicleData.model} onChange={(e) => setVehicleData({...vehicleData, model: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl" placeholder="Model" /></div>
+                <div><label className="block text-sm font-medium text-gray-700 mb-2">Plate Number</label><input type="text" value={vehicleData.plateNumber} onChange={(e) => setVehicleData({...vehicleData, plateNumber: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl" placeholder="Plate" /></div>
+                <div><label className="block text-sm font-medium text-gray-700 mb-2">Mileage</label><input type="number" value={vehicleData.mileage} onChange={(e) => setVehicleData({...vehicleData, mileage: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl" /></div>
+                <div><label className="block text-sm font-medium text-gray-700 mb-2">Fuel Type</label><select value={vehicleData.fuelTypeId} onChange={(e) => setVehicleData({...vehicleData, fuelTypeId: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl"><option value="">Select...</option>{fuelTypes.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></div>
+                <div><label className="block text-sm font-medium text-gray-700 mb-2">Color</label><select value={vehicleData.colorId} onChange={(e) => setVehicleData({...vehicleData, colorId: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl"><option value="">Select...</option>{colors.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+                <div className="md:col-span-2"><label className="block text-sm font-medium text-gray-700 mb-2">Notes</label><textarea value={vehicleData.notes} onChange={(e) => setVehicleData({...vehicleData, notes: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl" rows="2" /></div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'service' && (
+            <div className="space-y-6">
+              <h3 className="font-semibold text-gray-800">Service Order</h3>
+              <div><label className="block text-sm font-medium text-gray-700 mb-2">Title</label><input type="text" value={serviceOrderData.title} onChange={(e) => setServiceOrderData({...serviceOrderData, title: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl" placeholder="Service title" /></div>
+              <div><label className="block text-sm font-medium text-gray-700 mb-2">Description</label><textarea value={serviceOrderData.description} onChange={(e) => setServiceOrderData({...serviceOrderData, description: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl" rows="4" placeholder="Description" /></div>
+            </div>
+          )}
+        </div>
+
+        <div className="px-6 py-4 border-t border-gray-200 flex justify-end gap-3">
+          <button onClick={onClose} className="px-6 py-3 border border-gray-300 text-gray-600 rounded-xl">Cancel</button>
+          <button onClick={handleSave} disabled={loading} className="px-6 py-3 bg-yellow-400 text-gray-900 rounded-xl font-medium hover:bg-yellow-500 disabled:opacity-50">{loading ? 'Saving...' : 'Save'}</button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// START SERVICE MODAL
+const StartServiceModal = ({ appointment, mechanicId, onClose, onSuccess, showNotification }) => {
+  const [activeTab, setActiveTab] = useState('service');
+  const [loading, setLoading] = useState(false);
+  const [parts, setParts] = useState([]);
+  const [serviceData, setServiceData] = useState({ startDate: new Date().toISOString().split('T')[0], title: '', description: '', nbHours: '', totalFees: '', mileage: '', finishedDate: '', categoryId: '', status: 2 });
+  const [newPart, setNewPart] = useState({ name: '', serialNb: '', qty: 1, unitPrice: 0 });
+
+  const addPart = () => { if (!newPart.name) return; const total = newPart.qty * newPart.unitPrice; setParts([...parts, { ...newPart, total }]); setNewPart({ name: '', serialNb: '', qty: 1, unitPrice: 0 }); };
+  const removePart = (i) => setParts(parts.filter((_, idx) => idx !== i));
+
+  const handleSave = async () => {
+    if (!serviceData.title) { showNotification('Enter service title', 'error'); return; }
+    setLoading(true);
+    try {
+      const payload = { mechanicId, appointmentId: appointment.appointmentID, ...serviceData, parts };
+      const res = await fetch(`${API_BASE_URL}/mechanic/services.php`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const result = await res.json();
+      if (result.success) onSuccess(); else showNotification(result.message || 'Error', 'error');
+    } catch (e) { showNotification('Error starting service', 'error'); }
+    setLoading(false);
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+        <div className="px-6 py-4 border-b border-gray-200">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-bold text-gray-800">Start Service</h2>
+            <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-lg"><X size={24} /></button>
+          </div>
+          <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-4 bg-yellow-50 p-4 rounded-xl">
+            <div><p className="text-xs text-gray-500">Customer</p><p className="font-medium">{appointment.customerName}</p></div>
+            <div><p className="text-xs text-gray-500">Vehicle</p><p className="font-medium">{appointment.vehicleInfo || 'N/A'}</p></div>
+            <div><p className="text-xs text-gray-500">Date</p><p className="font-medium">{appointment.appointmentDate}</p></div>
+            <div><p className="text-xs text-gray-500">Time</p><p className="font-medium">{appointment.appointmentTime}</p></div>
+          </div>
+        </div>
+
+        <div className="px-6 border-b border-gray-200">
+          <div className="flex">
+            <button onClick={() => setActiveTab('service')} className={`px-6 py-3 font-medium border-b-2 ${activeTab === 'service' ? 'border-yellow-400 text-yellow-600' : 'border-transparent text-gray-500'}`}>Service Details</button>
+            <button onClick={() => setActiveTab('parts')} className={`px-6 py-3 font-medium border-b-2 ${activeTab === 'parts' ? 'border-yellow-400 text-yellow-600' : 'border-transparent text-gray-500'}`}>Parts</button>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-6">
+          {activeTab === 'service' && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div><label className="block text-sm font-medium text-gray-700 mb-2">Start Date</label><input type="date" value={serviceData.startDate} onChange={(e) => setServiceData({...serviceData, startDate: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl" /></div>
+                <div><label className="block text-sm font-medium text-gray-700 mb-2">Nb Hours</label><input type="number" value={serviceData.nbHours} onChange={(e) => setServiceData({...serviceData, nbHours: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl" /></div>
+                <div><label className="block text-sm font-medium text-gray-700 mb-2">Total Fees</label><input type="number" value={serviceData.totalFees} onChange={(e) => setServiceData({...serviceData, totalFees: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl" /></div>
+                <div><label className="block text-sm font-medium text-gray-700 mb-2">Finished Date</label><input type="date" value={serviceData.finishedDate} onChange={(e) => setServiceData({...serviceData, finishedDate: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl" /></div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div><label className="block text-sm font-medium text-gray-700 mb-2">Title *</label><input type="text" value={serviceData.title} onChange={(e) => setServiceData({...serviceData, title: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl" placeholder="Service title" /></div>
+                <div><label className="block text-sm font-medium text-gray-700 mb-2">Mileage</label><input type="number" value={serviceData.mileage} onChange={(e) => setServiceData({...serviceData, mileage: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl" /></div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div><label className="block text-sm font-medium text-gray-700 mb-2">Description</label><textarea value={serviceData.description} onChange={(e) => setServiceData({...serviceData, description: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl" rows="3" /></div>
+                <div><label className="block text-sm font-medium text-gray-700 mb-2">Status</label><select value={serviceData.status} onChange={(e) => setServiceData({...serviceData, status: parseInt(e.target.value)})} className="w-full px-4 py-3 border border-gray-200 rounded-xl"><option value={1}>Pending</option><option value={2}>In Progress</option><option value={3}>Completed</option></select></div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'parts' && (
+            <div className="space-y-6">
+              <h3 className="font-semibold text-gray-800">Add New Part</h3>
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-4 items-end">
+                <div><label className="block text-sm font-medium text-gray-700 mb-2">Name</label><input type="text" value={newPart.name} onChange={(e) => setNewPart({...newPart, name: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl" /></div>
+                <div><label className="block text-sm font-medium text-gray-700 mb-2">Serial Nb</label><input type="text" value={newPart.serialNb} onChange={(e) => setNewPart({...newPart, serialNb: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl" /></div>
+                <div><label className="block text-sm font-medium text-gray-700 mb-2">Qty</label><input type="number" value={newPart.qty} onChange={(e) => setNewPart({...newPart, qty: parseInt(e.target.value) || 1})} className="w-full px-4 py-3 border border-gray-200 rounded-xl" min="1" /></div>
+                <div><label className="block text-sm font-medium text-gray-700 mb-2">Unit Price</label><input type="number" value={newPart.unitPrice} onChange={(e) => setNewPart({...newPart, unitPrice: parseFloat(e.target.value) || 0})} className="w-full px-4 py-3 border border-gray-200 rounded-xl" step="0.01" /></div>
+                <button onClick={addPart} className="px-4 py-3 bg-yellow-400 text-gray-900 rounded-xl font-medium hover:bg-yellow-500">Add</button>
+              </div>
+              <div className="border border-gray-200 rounded-xl overflow-hidden">
+                <table className="w-full"><thead className="bg-gray-50"><tr>
+                  <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Name</th>
+                  <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Serial</th>
+                  <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Qty</th>
+                  <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Unit Price</th>
+                  <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Total</th>
+                  <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Action</th>
+                </tr></thead><tbody>
+                  {parts.map((part, i) => (
+                    <tr key={i} className="border-t"><td className="px-4 py-3">{part.name}</td><td className="px-4 py-3">{part.serialNb || 'N/A'}</td><td className="px-4 py-3">{part.qty}</td><td className="px-4 py-3">{part.unitPrice.toFixed(2)}</td><td className="px-4 py-3 font-medium">{part.total.toFixed(2)}</td><td className="px-4 py-3"><button onClick={() => removePart(i)} className="text-red-500 hover:text-red-700"><Trash2 size={16} /></button></td></tr>
+                  ))}
+                  {parts.length === 0 && <tr><td colSpan="6" className="px-4 py-8 text-center text-gray-500">No parts added</td></tr>}
+                </tbody></table>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="px-6 py-4 border-t border-gray-200 flex justify-end gap-3">
+          <button onClick={onClose} className="px-6 py-3 border border-gray-300 text-gray-600 rounded-xl">Cancel</button>
+          <button onClick={handleSave} disabled={loading} className="px-6 py-3 bg-yellow-400 text-gray-900 rounded-xl font-medium hover:bg-yellow-500 disabled:opacity-50">{loading ? 'Saving...' : 'Start Service'}</button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// CUSTOMERS PAGE - Opens Add Appointment modal when adding customer
+const CustomersPage = ({ customers, mechanicId, onRefresh, showNotification }) => {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [showAddModal, setShowAddModal] = useState(false);
+
+  const filteredCustomers = Array.isArray(customers) ? customers.filter(c => c.customerName?.toLowerCase().includes(searchTerm.toLowerCase()) || c.email?.toLowerCase().includes(searchTerm.toLowerCase())) : [];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div><h1 className="text-2xl font-bold text-yellow-600">My Customers</h1><p className="text-sm text-gray-500 mt-1">Manage your customer base</p></div>
+        <button onClick={() => setShowAddModal(true)} className="flex items-center gap-2 px-6 py-3 bg-yellow-400 text-gray-900 rounded-xl font-medium hover:bg-yellow-500"><UserPlus size={20} />Add Customer</button>
+      </div>
+
+      <div className="bg-white rounded-2xl p-4 border border-gray-100">
+        <div className="relative"><Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} /><input type="text" placeholder="Search customers..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full pl-12 pr-4 py-3 border border-gray-200 rounded-xl" /></div>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-yellow-100 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full"><thead className="bg-yellow-50 border-b border-yellow-100"><tr>
+            <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Name</th>
+            <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Email</th>
+            <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Phone</th>
+            <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">First Visit</th>
+            <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Last Visit</th>
+            <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Total Services</th>
+          </tr></thead><tbody>
+            {filteredCustomers.map((c, i) => (
+              <tr key={i} className="border-b border-yellow-50 hover:bg-yellow-50/30">
+                <td className="px-6 py-4 font-medium text-gray-800">{c.customerName}</td>
+                <td className="px-6 py-4 text-gray-600">{c.email}</td>
+                <td className="px-6 py-4 text-gray-600">{c.phone || 'N/A'}</td>
+                <td className="px-6 py-4 text-gray-600">{c.firstVisit || 'N/A'}</td>
+                <td className="px-6 py-4 text-gray-600">{c.lastVisit || 'N/A'}</td>
+                <td className="px-6 py-4"><span className="px-3 py-1 bg-yellow-100 text-yellow-700 rounded-full font-medium">{c.totalServices || 0}</span></td>
+              </tr>
+            ))}
+          </tbody></table>
+          {filteredCustomers.length === 0 && <div className="text-center py-12 text-gray-500"><Users className="mx-auto mb-4 text-gray-300" size={48} /><p>No customers found</p></div>}
+        </div>
+      </div>
+
+      {/* Use AddAppointmentModal for adding customers - starts on customer tab */}
+      {showAddModal && <AddAppointmentModal mechanicId={mechanicId} customers={customers} editingAppointment={null} onClose={() => setShowAddModal(false)} onSuccess={() => { showNotification('Customer added'); setShowAddModal(false); onRefresh(); }} showNotification={showNotification} />}
+    </div>
+  );
+};
+
+// SERVICE HISTORY PAGE
+const ServiceHistoryPage = ({ services, mechanicId, onRefresh, showNotification }) => {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedService, setSelectedService] = useState(null);
+  const [activeTab, setActiveTab] = useState('media');
+
+  const filteredServices = Array.isArray(services) ? services.filter(s => s.customerName?.toLowerCase().includes(searchTerm.toLowerCase()) || s.serviceType?.toLowerCase().includes(searchTerm.toLowerCase())) : [];
+
+  return (
+    <div className="space-y-6">
+      <div><h1 className="text-2xl font-bold text-yellow-600">Service History</h1><p className="text-sm text-gray-500 mt-1">View all service records</p></div>
+
+      <div className="bg-white rounded-2xl p-4 border border-yellow-100">
+        <div className="relative"><Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} /><input type="text" placeholder="Search services..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full pl-12 pr-4 py-3 border border-yellow-200 rounded-xl" /></div>
+      </div>
+
+      <div className="space-y-4">
+        {filteredServices.map((service, i) => (
+          <div key={i} className="bg-white rounded-2xl border border-yellow-100 overflow-hidden">
+            <div className="p-4 flex items-center justify-between">
+              <div><p className="font-semibold text-gray-800">{service.serviceType || 'Service'}</p><p className="text-sm text-gray-500">{service.customerName} - {service.vehicleInfo}</p><p className="text-xs text-gray-400">Date: {service.serviceDate}</p></div>
+              <button onClick={() => setSelectedService(selectedService?.serviceID === service.serviceID ? null : service)} className="px-4 py-2 border border-yellow-400 text-yellow-600 rounded-xl hover:bg-yellow-50">{selectedService?.serviceID === service.serviceID ? 'Close' : 'View Details'}</button>
+            </div>
+            {selectedService?.serviceID === service.serviceID && (
+              <div className="border-t border-yellow-100">
+                <div className="flex border-b border-yellow-100">
+                  <button onClick={() => setActiveTab('media')} className={`px-6 py-3 font-medium ${activeTab === 'media' ? 'bg-yellow-50 text-yellow-600 border-b-2 border-yellow-400' : 'text-gray-500'}`}>Media</button>
+                  <button onClick={() => setActiveTab('review')} className={`px-6 py-3 font-medium ${activeTab === 'review' ? 'bg-yellow-50 text-yellow-600 border-b-2 border-yellow-400' : 'text-gray-500'}`}>Review</button>
+                </div>
+                <div className="p-4">
+                  {activeTab === 'media' && <MediaTab serviceId={service.serviceID} mechanicId={mechanicId} showNotification={showNotification} />}
+                  {activeTab === 'review' && <ReviewTab serviceId={service.serviceID} />}
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+        {filteredServices.length === 0 && <div className="text-center py-12 text-gray-500 bg-white rounded-2xl border border-gray-100"><History className="mx-auto mb-4 text-gray-300" size={48} /><p>No service records found</p></div>}
+      </div>
+    </div>
+  );
+};
+
+// MEDIA TAB - Fixed upload functionality
+const MediaTab = ({ serviceId, mechanicId, showNotification }) => {
+  const [mediaList, setMediaList] = useState([]);
+  const [uploading, setUploading] = useState(false);
+  const [mediaType, setMediaType] = useState('image');
+  const [description, setDescription] = useState('');
+  const fileInputRef = React.useRef(null);
+
+  useEffect(() => { loadMedia(); }, [serviceId]);
+  
+  const loadMedia = async () => { 
+    try { 
+      const res = await fetch(`${API_BASE_URL}/mechanic/media.php?serviceId=${serviceId}`); 
+      const data = await res.json(); 
+      if (data.success) setMediaList(data.data || []); 
+    } catch (e) { console.error(e); } 
+  };
+
+  const handleUpload = async (e) => {
+    const file = e.target.files[0]; 
+    if (!file) return;
+    
+    setUploading(true);
+    const formData = new FormData(); 
+    formData.append('file', file); 
+    formData.append('serviceId', serviceId); 
+    formData.append('mechanicId', mechanicId); 
+    formData.append('mediaType', mediaType); 
+    formData.append('description', description);
+    
+    try { 
+      const res = await fetch(`${API_BASE_URL}/mechanic/media.php`, { 
+        method: 'POST', 
+        body: formData 
+      }); 
+      const result = await res.json(); 
+      if (result.success) { 
+        showNotification('Media uploaded successfully'); 
+        loadMedia(); 
+        setDescription(''); 
+        if (fileInputRef.current) fileInputRef.current.value = '';
+      } else {
+        showNotification(result.message || 'Error uploading', 'error');
+      }
+    } catch (e) { 
+      showNotification('Error uploading media', 'error'); 
+    }
+    setUploading(false);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-4 flex-wrap">
+        <select value={mediaType} onChange={(e) => setMediaType(e.target.value)} className="px-4 py-2 border border-gray-200 rounded-xl">
+          <option value="image">Image</option>
+          <option value="video">Video</option>
+        </select>
+        <input type="text" placeholder="Description" value={description} onChange={(e) => setDescription(e.target.value)} className="flex-1 px-4 py-2 border border-gray-200 rounded-xl" />
+        <input 
+          ref={fileInputRef}
+          type="file" 
+          accept={mediaType === 'image' ? 'image/*' : 'video/*'} 
+          onChange={handleUpload} 
+          className="hidden" 
+          id="media-upload"
+        />
+        <label 
+          htmlFor="media-upload" 
+          className={`px-4 py-2 bg-yellow-400 text-gray-900 rounded-xl cursor-pointer hover:bg-yellow-500 ${uploading ? 'opacity-50 cursor-not-allowed' : ''}`}
+        >
+          {uploading ? 'Uploading...' : 'Upload'}
+        </label>
+      </div>
+      <div className="border border-gray-200 rounded-xl overflow-hidden">
+        <div className="bg-gray-50 px-4 py-3 font-medium">Uploaded Media</div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-4">
+          {mediaList.map((media, i) => (
+            <div key={i} className="aspect-square bg-gray-100 rounded-xl overflow-hidden relative">
+              {media.type === 'image' || media.mediaType === 'image' ? (
+                <img src={`${API_BASE_URL}/${media.url || media.filePath}`} alt="" className="w-full h-full object-cover" />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center">
+                  <Video size={32} className="text-gray-400" />
+                </div>
+              )}
+            </div>
+          ))}
+          {mediaList.length === 0 && <p className="col-span-full text-center text-gray-500 py-4">No media uploaded</p>}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// REVIEW TAB
+const ReviewTab = ({ serviceId }) => {
+  const [reviews, setReviews] = useState([]);
+
+  useEffect(() => { loadReviews(); }, [serviceId]);
+  const loadReviews = async () => { 
+    try { 
+      const res = await fetch(`${API_BASE_URL}/mechanic/reviews.php?serviceId=${serviceId}`); 
+      const data = await res.json(); 
+      if (data.success) setReviews(data.data || []); 
+    } catch (e) { console.error(e); } 
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="border border-gray-200 rounded-xl overflow-hidden">
+        <div className="bg-gray-50 px-4 py-3 font-medium">Customer Reviews</div>
+        <table className="w-full"><thead className="bg-gray-50 border-t"><tr>
+          <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Customer</th>
+          <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Comment</th>
+          <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Date</th>
+          <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Rating</th>
+        </tr></thead><tbody>
+          {reviews.map((review, i) => (
+            <tr key={i} className="border-t">
+              <td className="px-4 py-3">{review.customerName}</td>
+              <td className="px-4 py-3">{review.comment}</td>
+              <td className="px-4 py-3">{review.date}</td>
+              <td className="px-4 py-3">
+                <div className="flex items-center gap-1">
+                  {[...Array(5)].map((_, j) => (
+                    <Star key={j} size={14} className={j < review.rating ? 'text-yellow-400 fill-yellow-400' : 'text-gray-300'} />
+                  ))}
+                </div>
+              </td>
+            </tr>
+          ))}
+          {reviews.length === 0 && <tr><td colSpan="4" className="px-4 py-8 text-center text-gray-500">No reviews yet</td></tr>}
+        </tbody></table>
+      </div>
+    </div>
+  );
+};
+
+// UPLOAD MEDIA PAGE - Standalone media upload
+const UploadMediaPage = ({ mechanicId, showNotification }) => {
+  const [services, setServices] = useState([]);
+  const [selectedServiceId, setSelectedServiceId] = useState('');
+  const [mediaType, setMediaType] = useState('image');
+  const [description, setDescription] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [mediaList, setMediaList] = useState([]);
+  const fileInputRef = React.useRef(null);
+
+  useEffect(() => { loadServices(); }, [mechanicId]);
+  useEffect(() => { if (selectedServiceId) loadMedia(); }, [selectedServiceId]);
+
+  const loadServices = async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/mechanic/services.php?mechanicId=${mechanicId}`);
+      const data = await res.json();
+      if (data.success) setServices(data.data || []);
+    } catch (e) { console.error(e); }
+  };
+
+  const loadMedia = async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/mechanic/media.php?serviceId=${selectedServiceId}`);
+      const data = await res.json();
+      if (data.success) setMediaList(data.data || []);
+    } catch (e) { console.error(e); }
+  };
+
+  const handleUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (!selectedServiceId) { showNotification('Please select a service first', 'error'); return; }
+
+    setUploading(true);
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('serviceId', selectedServiceId);
+    formData.append('mechanicId', mechanicId);
+    formData.append('mediaType', mediaType);
+    formData.append('description', description);
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/mechanic/media.php`, { method: 'POST', body: formData });
+      const result = await res.json();
+      if (result.success) { showNotification('Media uploaded successfully'); loadMedia(); setDescription(''); if (fileInputRef.current) fileInputRef.current.value = ''; }
+      else showNotification(result.message || 'Error uploading', 'error');
+    } catch (e) { showNotification('Error uploading media', 'error'); }
+    setUploading(false);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div><h1 className="text-2xl font-bold text-yellow-600">Upload Media</h1><p className="text-sm text-gray-500 mt-1">Upload images and videos for services</p></div>
+
+      <div className="bg-white rounded-2xl border border-yellow-100 p-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Select Service</label>
+            <select value={selectedServiceId} onChange={(e) => setSelectedServiceId(e.target.value)} className="w-full px-4 py-3 border border-gray-200 rounded-xl">
+              <option value="">Select a service...</option>
+              {services.map(s => <option key={s.serviceID} value={s.serviceID}>{s.serviceType} - {s.customerName} ({s.serviceDate})</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Media Type</label>
+            <select value={mediaType} onChange={(e) => setMediaType(e.target.value)} className="w-full px-4 py-3 border border-gray-200 rounded-xl">
+              <option value="image">Image</option>
+              <option value="video">Video</option>
+            </select>
+          </div>
+        </div>
+        <div className="mb-6">
+          <label className="block text-sm font-medium text-gray-700 mb-2">Description</label>
+          <input type="text" placeholder="Enter description" value={description} onChange={(e) => setDescription(e.target.value)} className="w-full px-4 py-3 border border-gray-200 rounded-xl" />
+        </div>
+        <div className="flex items-center gap-4">
+          <input ref={fileInputRef} type="file" accept={mediaType === 'image' ? 'image/*' : 'video/*'} onChange={handleUpload} className="hidden" id="media-upload-page" />
+          <label htmlFor="media-upload-page" className={`px-6 py-3 bg-yellow-400 text-gray-900 rounded-xl cursor-pointer hover:bg-yellow-500 font-medium ${uploading || !selectedServiceId ? 'opacity-50 cursor-not-allowed' : ''}`}>
+            {uploading ? 'Uploading...' : 'Upload Media'}
+          </label>
+        </div>
+      </div>
+
+      {selectedServiceId && (
+        <div className="bg-white rounded-2xl border border-yellow-100 p-6">
+          <h3 className="font-semibold text-gray-800 mb-4">Uploaded Media for this Service</h3>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {mediaList.map((media, i) => (
+              <div key={i} className="aspect-square bg-gray-100 rounded-xl overflow-hidden">
+                {media.type === 'image' || media.mediaType === 'image' ? (
+                  <img src={`${API_BASE_URL}/${media.url || media.filePath}`} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center"><Video size={32} className="text-gray-400" /></div>
+                )}
+              </div>
+            ))}
+            {mediaList.length === 0 && <p className="col-span-full text-center text-gray-500 py-4">No media uploaded for this service</p>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// OFFERS PAGE
+const OffersPage = ({ offers, mechanicId, onRefresh, showNotification }) => {
+  const [showModal, setShowModal] = useState(false);
+  const [formData, setFormData] = useState({ title: '', discountType: 'Percentage', discountValue: '', description: '', fromDate: '', toDate: '', isActive: true });
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async () => {
+    if (!formData.title || !formData.discountValue || !formData.fromDate || !formData.toDate) { showNotification('Please fill all required fields', 'error'); return; }
+    setSubmitting(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/mechanic/offers.php`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...formData, mechanicId }) });
+      const data = await res.json();
+      if (data.success) { showNotification('Offer created'); setShowModal(false); setFormData({ title: '', discountType: 'Percentage', discountValue: '', description: '', fromDate: '', toDate: '', isActive: true }); onRefresh(); }
+      else showNotification(data.message || 'Error', 'error');
+    } catch (e) { showNotification('Error creating offer', 'error'); }
+    setSubmitting(false);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div><h1 className="text-2xl font-bold text-yellow-600">Send Offers</h1><p className="text-sm text-gray-500 mt-1">Create and manage promotional offers</p></div>
+        <button onClick={() => setShowModal(true)} className="flex items-center gap-2 px-6 py-3 bg-yellow-400 text-gray-900 rounded-xl font-medium hover:bg-yellow-500"><Plus size={20} />Create Offer</button>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-yellow-100 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full"><thead className="bg-yellow-50 border-b border-yellow-100"><tr>
+            <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Title</th>
+            <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Discount</th>
+            <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Description</th>
+            <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">From Date</th>
+            <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">To Date</th>
+            <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Active</th>
+          </tr></thead><tbody>
+            {Array.isArray(offers) && offers.map((offer, i) => (
+              <tr key={i} className="border-b border-yellow-50 hover:bg-yellow-50/30">
+                <td className="px-6 py-4 font-medium text-gray-800">{offer.title || offer.serviceOfferTitle}</td>
+                <td className="px-6 py-4 text-gray-600">{offer.discountValue || offer.serviceOfferDiscountValue}{(offer.discountType || offer.serviceOfferDiscountType) === 'Percentage' ? '%' : ' SAR'}</td>
+                <td className="px-6 py-4 text-gray-600">{offer.description || offer.serviceOfferDescription || '-'}</td>
+                <td className="px-6 py-4 text-gray-600">{offer.fromDate || offer.serviceOfferStartDate}</td>
+                <td className="px-6 py-4 text-gray-600">{offer.toDate || offer.serviceOfferEndDate}</td>
+                <td className="px-6 py-4"><span className={`px-3 py-1 rounded-full text-xs font-medium ${(offer.isActive || offer.serviceOfferIsActive) ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>{(offer.isActive || offer.serviceOfferIsActive) ? 'Yes' : 'No'}</span></td>
+              </tr>
+            ))}
+          </tbody></table>
+          {(!offers || offers.length === 0) && <div className="text-center py-12 text-gray-500"><Tag className="mx-auto mb-4 text-gray-300" size={48} /><p>No offers found</p></div>}
+        </div>
+      </div>
+
+      {showModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-6"><h2 className="text-xl font-bold text-gray-800">Create Offer</h2><button onClick={() => setShowModal(false)} className="p-2 hover:bg-gray-100 rounded-lg"><X size={24} /></button></div>
+            <div className="space-y-4">
+              <input type="text" placeholder="Title *" value={formData.title} onChange={(e) => setFormData({...formData, title: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl" />
+              <div className="grid grid-cols-2 gap-4">
+                <select value={formData.discountType} onChange={(e) => setFormData({...formData, discountType: e.target.value})} className="px-4 py-3 border border-gray-200 rounded-xl"><option value="Percentage">% Percentage</option><option value="Fixed">Fixed Amount</option></select>
+                <input type="number" placeholder="Value *" value={formData.discountValue} onChange={(e) => setFormData({...formData, discountValue: e.target.value})} className="px-4 py-3 border border-gray-200 rounded-xl" />
+              </div>
+              <textarea placeholder="Description" value={formData.description} onChange={(e) => setFormData({...formData, description: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl" rows="3" />
+              <div className="grid grid-cols-2 gap-4">
+                <div><label className="block text-sm text-gray-600 mb-1">From Date *</label><input type="date" value={formData.fromDate} onChange={(e) => setFormData({...formData, fromDate: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl" /></div>
+                <div><label className="block text-sm text-gray-600 mb-1">To Date *</label><input type="date" value={formData.toDate} onChange={(e) => setFormData({...formData, toDate: e.target.value})} className="w-full px-4 py-3 border border-gray-200 rounded-xl" /></div>
+              </div>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={formData.isActive} onChange={(e) => setFormData({...formData, isActive: e.target.checked})} className="w-4 h-4 text-yellow-400 rounded" /><span className="text-sm">Active</span></label>
+            </div>
+            <div className="flex gap-4 mt-6">
+              <button onClick={handleSubmit} disabled={submitting} className="flex-1 py-3 bg-yellow-400 text-gray-900 rounded-xl font-semibold hover:bg-yellow-500 disabled:opacity-50">{submitting ? 'Creating...' : 'Create'}</button>
+              <button onClick={() => setShowModal(false)} className="px-6 py-3 border border-gray-300 text-gray-600 rounded-xl">Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const ReminderPage = ({ mechanicId, showNotification }) => {
+  const [reminders, setReminders] = useState([]);
+  const [vehicles, setVehicles] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showModal, setShowModal] = useState(false);
+  const [editingReminder, setEditingReminder] = useState(null);
+  const [stats, setStats] = useState({ overdue: 0, today: 0, upcoming: 0, total: 0 });
+  const [filter, setFilter] = useState('all'); // all, overdue, upcoming
+  const [searchTerm, setSearchTerm] = useState('');
+  
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const itemsPerPage = 10;
+
+  // Form state - MAPPED TO YOUR BACKEND FIELDS
+  const [formData, setFormData] = useState({
+    serviceReminder_Title: '',
+    serviceReminder_VehiculeID: '',
+    serviceReminder_Type: '',
+    serviceReminder_Description: '',
+    serviceReminder_DueDate: '',
+    serviceReminder_DueMileage: '',
+  });
+
+  // Reminder types mapped to your backend values
+  const reminderTypes = [
+    { value: 1, label: 'Time-based', requiresDate: true },
+    { value: 2, label: 'Mileage-based', requiresMileage: true },
+    { value: 3, label: 'Custom', requiresDate: true }
+  ];
+
+  // Common reminder titles
+  const commonTitles = [
+    'Oil Change',
+    'Tire Rotation',
+    'Brake Inspection',
+    'Air Filter Replacement',
+    'Transmission Service',
+    'Coolant Flush',
+    'Spark Plug Replacement',
+    'Battery Check',
+    'Belt Inspection',
+    'General Maintenance'
+  ];
+
+  useEffect(() => {
+    loadReminders();
+    loadVehicles();
+  }, [mechanicId, filter, currentPage]);
+
+  const loadReminders = async () => {
+    setLoading(true);
+    try {
+      let endpoint = `/reminder/reminder_select.php?mechanicId=${mechanicId}&page=${currentPage}&limit=${itemsPerPage}`;
+      
+      if (filter === 'overdue') {
+        endpoint += '&overdue=true';
+      } else if (filter === 'upcoming') {
+        endpoint += '&upcoming=true';
+      }
+      
+      const data = await apiCall(endpoint);
+      if (data.success) {
+        // Map backend data to frontend format
+        const mappedReminders = (data.data?.reminders || []).map(reminder => ({
+          ...reminder,
+          reminder_ID: reminder.serviceReminder_ID,
+          reminder_Title: reminder.serviceReminder_Title,
+          reminder_VehiculeID: reminder.serviceReminder_VehiculeID,
+          reminder_Type: getTypeLabel(reminder.serviceReminder_Type),
+          reminder_Description: reminder.serviceReminder_Description,
+          reminder_Date: reminder.serviceReminder_DueDate,
+          reminder_Mileage: reminder.serviceReminder_DueMileage,
+          reminder_Priority: reminder.reminder_Priority || 'scheduled',
+          // No status field in your table - using priority for status display
+        }));
+        
+        setReminders(mappedReminders);
+        setStats(data.data?.stats || { overdue: 0, today: 0, upcoming: 0, total: 0 });
+        setTotalPages(data.data?.pagination?.total_pages || 1);
+      }
+    } catch (e) {
+      console.error('Error loading reminders:', e);
+    }
+    setLoading(false);
+  };
+
+  const loadVehicles = async () => {
+    try {
+      const data = await apiCall(`/service/service_select.php?service_MechanicID=${mechanicId}&limit=100`);
+      if (data.success) {
+        const services = data.data?.services || [];
+        const uniqueVehicles = [];
+        const vehicleIds = new Set();
+        
+        services.forEach(s => {
+          if (s.service_VehiculeID && !vehicleIds.has(s.service_VehiculeID)) {
+            vehicleIds.add(s.service_VehiculeID);
+            uniqueVehicles.push({
+              vehicule_ID: s.service_VehiculeID,
+              vehicule_PlateNumber: s.vehicule_PlateNumber || `Vehicle #${s.service_VehiculeID}`,
+              customerName: s.customerName,
+              vehicule_Brand: s.vehicule_Brand,
+              vehicule_Model: s.vehicule_Model
+            });
+          }
+        });
+        
+        setVehicles(uniqueVehicles);
+      }
+    } catch (e) {
+      console.error('Error loading vehicles:', e);
+    }
+  };
+
+  const getTypeLabel = (typeId) => {
+    const typeMap = {
+      1: 'Time-based',
+      2: 'Mileage-based', 
+      3: 'Custom'
+    };
+    return typeMap[typeId] || 'Unknown';
+  };
+
+  const getTypeId = (typeLabel) => {
+    const reverseMap = {
+      'Time-based': 1,
+      'Mileage-based': 2,
+      'Custom': 3
+    };
+    return reverseMap[typeLabel] || 3;
+  };
+
+  const handleSubmit = async () => {
+    // Validation based on type
+    const selectedType = reminderTypes.find(t => t.value === parseInt(formData.serviceReminder_Type));
+    
+    if (!formData.serviceReminder_Title) {
+      showNotification('Please enter a title', 'error');
+      return;
+    }
+    
+    if (!formData.serviceReminder_VehiculeID) {
+      showNotification('Please select a vehicle', 'error');
+      return;
+    }
+    
+    if (!formData.serviceReminder_Type) {
+      showNotification('Please select a reminder type', 'error');
+      return;
+    }
+    
+    if (selectedType?.requiresDate && !formData.serviceReminder_DueDate) {
+      showNotification('Due date is required for this reminder type', 'error');
+      return;
+    }
+    
+    if (selectedType?.requiresMileage && !formData.serviceReminder_DueMileage) {
+      showNotification('Due mileage is required for this reminder type', 'error');
+      return;
+    }
+
+    try {
+      const payload = {
+        serviceReminder_Title: formData.serviceReminder_Title,
+        serviceReminder_VehiculeID: parseInt(formData.serviceReminder_VehiculeID),
+        serviceReminder_Type: parseInt(formData.serviceReminder_Type),
+        serviceReminder_Description: formData.serviceReminder_Description || '',
+        serviceReminder_DueDate: formData.serviceReminder_DueDate || null,
+        serviceReminder_DueMileage: formData.serviceReminder_DueMileage ? parseInt(formData.serviceReminder_DueMileage) : null,
+      };
+
+      let result;
+      if (editingReminder) {
+        payload.serviceReminder_ID = editingReminder.reminder_ID;
+        result = await apiCall('/reminder/reminder_update.php', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+      } else {
+        result = await apiCall('/reminder/reminder_new.php', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+      }
+
+      if (result.success) {
+        showNotification(editingReminder ? 'Reminder updated!' : 'Reminder created!');
+        setShowModal(false);
+        resetForm();
+        loadReminders();
+      } else {
+        showNotification(result.message || 'Error saving reminder', 'error');
+      }
+    } catch (e) {
+      showNotification('Error saving reminder', 'error');
+    }
+  };
+
+  const handleDelete = async (reminderId) => {
+    if (!window.confirm('Are you sure you want to delete this reminder?')) return;
+
+    try {
+      const result = await apiCall('/reminder/reminder_delete.php', {
+        method: 'POST',
+        body: JSON.stringify({ serviceReminder_ID: reminderId })
+      });
+
+      if (result.success) {
+        showNotification('Reminder deleted');
+        loadReminders();
+      } else {
+        showNotification(result.message || 'Error deleting', 'error');
+      }
+    } catch (e) {
+      showNotification('Error deleting reminder', 'error');
+    }
+  };
+
+  const handleComplete = async (reminder) => {
+    // Since your table doesn't have a status field, we'll mark as completed by updating due date
+    try {
+      const today = new Date().toISOString().split('T')[0];
+      const result = await apiCall('/reminder/reminder_update.php', {
+        method: 'POST',
+        body: JSON.stringify({
+          serviceReminder_ID: reminder.reminder_ID,
+          serviceReminder_DueDate: today,
+          serviceReminder_Description: reminder.reminder_Description + ' [COMPLETED]'
+        })
+      });
+
+      if (result.success) {
+        showNotification('Reminder marked as completed');
+        loadReminders();
+      } else {
+        showNotification(result.message || 'Error updating', 'error');
+      }
+    } catch (e) {
+      showNotification('Error updating reminder', 'error');
+    }
+  };
+
+  const resetForm = () => {
+    setFormData({
+      serviceReminder_Title: '',
+      serviceReminder_VehiculeID: '',
+      serviceReminder_Type: '',
+      serviceReminder_Description: '',
+      serviceReminder_DueDate: '',
+      serviceReminder_DueMileage: '',
+    });
+    setEditingReminder(null);
+  };
+
+  const openEditModal = (reminder) => {
+    setEditingReminder(reminder);
+    setFormData({
+      serviceReminder_Title: reminder.reminder_Title || '',
+      serviceReminder_VehiculeID: reminder.reminder_VehiculeID || '',
+      serviceReminder_Type: getTypeId(reminder.reminder_Type) || '',
+      serviceReminder_Description: reminder.reminder_Description || '',
+      serviceReminder_DueDate: reminder.reminder_Date || '',
+      serviceReminder_DueMileage: reminder.reminder_Mileage || '',
+    });
+    setShowModal(true);
+  };
+
+  const getStatusBadge = (priority) => {
+    const statusConfig = {
+      'overdue': { label: 'Overdue', bg: 'bg-red-100', text: 'text-red-700' },
+      'today': { label: 'Due Today', bg: 'bg-orange-100', text: 'text-orange-700' },
+      'upcoming': { label: 'Upcoming', bg: 'bg-blue-100', text: 'text-blue-700' },
+      'scheduled': { label: 'Scheduled', bg: 'bg-gray-100', text: 'text-gray-700' }
+    };
+    const s = statusConfig[priority] || statusConfig['scheduled'];
+    return <span className={`px-3 py-1 rounded-full text-xs font-medium ${s.bg} ${s.text}`}>{s.label}</span>;
+  };
+
+  const filteredReminders = reminders.filter(r => 
+    r.reminder_Title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    r.customerName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    r.reminder_Type?.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  const selectedType = reminderTypes.find(t => t.value === parseInt(formData.serviceReminder_Type));
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-yellow-600">Service Reminders</h1>
+          <p className="text-sm text-gray-500 mt-1">Manage service reminders for your customers</p>
+        </div>
+        <button 
+          onClick={() => { resetForm(); setShowModal(true); }} 
+          className="flex items-center gap-2 px-6 py-3 bg-yellow-400 text-gray-900 rounded-xl font-medium hover:bg-yellow-500">
+          <Plus size={20} />Create Reminder
+        </button>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div className="bg-white rounded-2xl p-4 border border-red-200">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-red-100 rounded-xl flex items-center justify-center">
+              <AlertTriangle size={20} className="text-red-600" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-red-600">{stats.overdue}</p>
+              <p className="text-xs text-gray-500">Overdue</p>
+            </div>
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl p-4 border border-orange-200">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-orange-100 rounded-xl flex items-center justify-center">
+              <Clock size={20} className="text-orange-600" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-orange-600">{stats.today}</p>
+              <p className="text-xs text-gray-500">Due Today</p>
+            </div>
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl p-4 border border-blue-200">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center">
+              <Calendar size={20} className="text-blue-600" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-blue-600">{stats.upcoming}</p>
+              <p className="text-xs text-gray-500">Upcoming (7 days)</p>
+            </div>
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl p-4 border border-yellow-200">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-yellow-100 rounded-xl flex items-center justify-center">
+              <Bell size={20} className="text-yellow-600" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-yellow-600">{stats.total}</p>
+              <p className="text-xs text-gray-500">Total</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Filters & Search */}
+      <div className="bg-white rounded-2xl p-4 border border-yellow-100 flex flex-col sm:flex-row gap-4">
+        <div className="relative flex-1">
+          <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
+          <input 
+            type="text" 
+            placeholder="Search reminders..." 
+            value={searchTerm} 
+            onChange={(e) => setSearchTerm(e.target.value)} 
+            className="w-full pl-12 pr-4 py-3 border border-yellow-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-400" 
+          />
+        </div>
+        <select 
+          value={filter} 
+          onChange={(e) => { setFilter(e.target.value); setCurrentPage(1); }} 
+          className="px-4 py-3 border border-yellow-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-400">
+          <option value="all">All Reminders</option>
+          <option value="overdue">Overdue</option>
+          <option value="upcoming">Upcoming (30 days)</option>
+        </select>
+      </div>
+
+      {/* Reminders Table */}
+      <div className="bg-white rounded-2xl border border-yellow-100 overflow-hidden">
+        {loading ? (
+          <div className="flex justify-center py-12">
+            <div className="w-8 h-8 border-4 border-yellow-400 border-t-transparent rounded-full animate-spin"></div>
+          </div>
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-yellow-50">
+                  <tr>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Title</th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Vehicle</th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Type</th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Due Date</th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Due Mileage</th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Status</th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-gray-600">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredReminders.map((reminder) => (
+                    <tr key={reminder.reminder_ID} className="border-b border-yellow-50 hover:bg-yellow-50/30">
+                      <td className="px-6 py-4">
+                        <div>
+                          <p className="font-medium text-gray-800">{reminder.reminder_Title}</p>
+                          <p className="text-xs text-gray-500">{reminder.customerName}</p>
+                          {reminder.reminder_Description && (
+                            <p className="text-xs text-gray-400 mt-1">{reminder.reminder_Description}</p>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div>
+                          <p className="text-gray-800">{reminder.vehicule_PlateNumber || 'N/A'}</p>
+                          <p className="text-xs text-gray-500">{reminder.vehicule_Brand} {reminder.vehicule_Model}</p>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <span className={`px-2 py-1 rounded text-sm ${
+                          reminder.reminder_Type === 'Time-based' ? 'bg-blue-100 text-blue-700' :
+                          reminder.reminder_Type === 'Mileage-based' ? 'bg-green-100 text-green-700' :
+                          'bg-gray-100 text-gray-700'
+                        }`}>
+                          {reminder.reminder_Type}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-gray-600">{reminder.reminder_Date || '-'}</td>
+                      <td className="px-6 py-4 text-gray-600">
+                        {reminder.reminder_Mileage ? `${reminder.reminder_Mileage.toLocaleString()} km` : '-'}
+                      </td>
+                      <td className="px-6 py-4">
+                        {getStatusBadge(reminder.reminder_Priority)}
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-2">
+                          {reminder.reminder_Priority === 'overdue' && (
+                            <button 
+                              onClick={() => handleComplete(reminder)} 
+                              className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-medium hover:bg-green-200">
+                              Mark Complete
+                            </button>
+                          )}
+                          <button 
+                            onClick={() => openEditModal(reminder)} 
+                            className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg">
+                            <Edit2 size={16} />
+                          </button>
+                          <button 
+                            onClick={() => handleDelete(reminder.reminder_ID)} 
+                            className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg">
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            
+            {filteredReminders.length === 0 && (
+              <div className="text-center py-12 text-gray-500">
+                <Bell className="mx-auto mb-4 text-gray-300" size={48} />
+                <p>No reminders found</p>
+              </div>
+            )}
+
+            {/* Pagination */}
+            {totalPages > 1 && (
+              <div className="flex items-center justify-center gap-2 p-4 border-t border-yellow-100">
+                <button 
+                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))} 
+                  disabled={currentPage === 1}
+                  className="px-4 py-2 border border-gray-300 rounded-lg disabled:opacity-50 hover:bg-gray-50">
+                  Previous
+                </button>
+                <div className="flex items-center gap-1">
+                  {[...Array(Math.min(5, totalPages))].map((_, i) => {
+                    const pageNum = i + 1;
+                    return (
+                      <button 
+                        key={i}
+                        onClick={() => setCurrentPage(pageNum)} 
+                        className={`w-10 h-10 rounded-lg font-medium ${currentPage === pageNum ? 'bg-yellow-400 text-gray-900' : 'hover:bg-gray-100'}`}>
+                        {pageNum}
+                      </button>
+                    );
+                  })}
+                </div>
+                <button 
+                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} 
+                  disabled={currentPage === totalPages}
+                  className="px-4 py-2 border border-gray-300 rounded-lg disabled:opacity-50 hover:bg-gray-50">
+                  Next
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* Create/Edit Modal */}
+      {showModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
+            <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+              <h2 className="text-xl font-bold text-gray-800">
+                {editingReminder ? 'Edit Reminder' : 'Create Reminder'}
+              </h2>
+              <button onClick={() => { setShowModal(false); resetForm(); }} className="p-2 hover:bg-gray-100 rounded-lg">
+                <X size={24} />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-6 space-y-6">
+              {/* Row 1: Title and Vehicle */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Title <span className="text-red-500">*</span>
+                  </label>
+                  <select 
+                    value={formData.serviceReminder_Title} 
+                    onChange={(e) => setFormData({...formData, serviceReminder_Title: e.target.value})} 
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-400"
+                  >
+                    <option value="">Select or type...</option>
+                    {commonTitles.map(title => (
+                      <option key={title} value={title}>{title}</option>
+                    ))}
+                  </select>
+                  <input 
+                    type="text" 
+                    value={formData.serviceReminder_Title} 
+                    onChange={(e) => setFormData({...formData, serviceReminder_Title: e.target.value})} 
+                    className="w-full mt-2 px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-400" 
+                    placeholder="Or enter custom title..."
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Vehicle <span className="text-red-500">*</span>
+                  </label>
+                  <select 
+                    value={formData.serviceReminder_VehiculeID} 
+                    onChange={(e) => setFormData({...formData, serviceReminder_VehiculeID: e.target.value})} 
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                    <option value="">Select vehicle...</option>
+                    {vehicles.map(v => (
+                      <option key={v.vehicule_ID} value={v.vehicule_ID}>
+                        {v.vehicule_PlateNumber} - {v.customerName} ({v.vehicule_Brand} {v.vehicule_Model})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Row 2: Type and Description */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Type <span className="text-red-500">*</span>
+                  </label>
+                  <select 
+                    value={formData.serviceReminder_Type} 
+                    onChange={(e) => setFormData({...formData, serviceReminder_Type: e.target.value})} 
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                    <option value="">Select type...</option>
+                    {reminderTypes.map(type => (
+                      <option key={type.value} value={type.value}>{type.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Description</label>
+                  <textarea 
+                    value={formData.serviceReminder_Description} 
+                    onChange={(e) => setFormData({...formData, serviceReminder_Description: e.target.value})} 
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-400 h-24" 
+                    placeholder="Additional details, notes, or instructions..."
+                  />
+                </div>
+              </div>
+
+              {/* Row 3: Date and Mileage based on type */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    {selectedType?.requiresDate ? 'Due Date' : 'Target Date'} 
+                    <span className="text-red-500">*</span>
+                    {selectedType?.requiresDate && ' (Required)'}
+                  </label>
+                  <input 
+                    type="date" 
+                    value={formData.serviceReminder_DueDate} 
+                    onChange={(e) => setFormData({...formData, serviceReminder_DueDate: e.target.value})} 
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-400"
+                    disabled={!selectedType?.requiresDate}
+                  />
+                  {!selectedType?.requiresDate && (
+                    <p className="text-xs text-gray-500 mt-1">Optional for mileage-based reminders</p>
+                  )}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Due Mileage (km)
+                    {selectedType?.requiresMileage && <span className="text-red-500">*</span>}
+                    {selectedType?.requiresMileage && ' (Required)'}
+                  </label>
+                  <input 
+                    type="number" 
+                    value={formData.serviceReminder_DueMileage} 
+                    onChange={(e) => setFormData({...formData, serviceReminder_DueMileage: e.target.value})} 
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-400" 
+                    placeholder="e.g., 75000"
+                    disabled={!selectedType?.requiresMileage}
+                  />
+                  {!selectedType?.requiresMileage && (
+                    <p className="text-xs text-gray-500 mt-1">Optional for time-based reminders</p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="px-6 py-4 border-t border-gray-200 flex justify-end gap-3">
+              <button 
+                onClick={() => { setShowModal(false); resetForm(); }} 
+                className="px-6 py-3 border border-gray-300 text-gray-600 rounded-xl hover:bg-gray-50">
+                Cancel
+              </button>
+              <button 
+                onClick={handleSubmit} 
+                className="px-6 py-3 bg-yellow-400 text-gray-900 rounded-xl font-medium hover:bg-yellow-500">
+                {editingReminder ? 'Update Reminder' : 'Create Reminder'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+// ============================================
+// WORKSHOP SETTINGS PAGE
+// ============================================
+const WorkshopSettingsPage = ({ settings, mechanicId, onRefresh, showNotification }) => {
+  const [formData, setFormData] = useState({
+    workshop_Name: '',
+    workshop_Address: '',
+    workshop_ContactPhone: '',
+    workshop_Description: '',
+    workshop_FaceBook: '',
+    workshop_Instagram: '',
+    workshop_Twiter: ''
+  });
+  const [saving, setSaving] = useState(false);
+  const [isNew, setIsNew] = useState(true);
+
+  useEffect(() => {
+    if (settings) {
+      setFormData({
+        workshop_Name: settings.workshop_Name || '',
+        workshop_Address: settings.workshop_Address || '',
+        workshop_ContactPhone: settings.workshop_ContactPhone || '',
+        workshop_Description: settings.workshop_Description || '',
+        workshop_FaceBook: settings.workshop_FaceBook || '',
+        workshop_Instagram: settings.workshop_Instagram || '',
+        workshop_Twiter: settings.workshop_Twiter || ''
+      });
+      setIsNew(false);
+    } else {
+      setIsNew(true);
+    }
+  }, [settings]);
+
+  const handleSave = async () => {
+    if (!formData.workshop_Name) {
+      showNotification('Workshop name is required', 'error');
+      return;
+    }
+    
+    setSaving(true);
+    try {
+      let result;
+      
+      if (isNew) {
+        // Create new workshop
+        result = await apiCall('/workshop/workshop_new.php', {
+          method: 'POST',
+          body: JSON.stringify({
+            ...formData,
+            workshop_MechanicID: mechanicId
+          })
+        });
+      } else {
+        // Update existing workshop
+        result = await apiCall('/workshop/workshop_update.php', {
+          method: 'POST',
+          body: JSON.stringify({
+            workshop_ID: settings.workshop_ID,
+            ...formData
+          })
+        });
+      }
+      
+      if (result.success) { 
+        showNotification(isNew ? 'Workshop created!' : 'Settings saved!'); 
+        onRefresh(); 
+      } else {
+        showNotification(result.message || 'Error saving', 'error');
+      }
+    } catch (e) { 
+      showNotification('Error saving settings', 'error'); 
+    }
+    setSaving(false);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-yellow-600">Workshop Settings</h1>
+        <p className="text-sm text-gray-500 mt-1">{isNew ? 'Create your workshop profile' : 'Manage your workshop information'}</p>
+      </div>
+      
+      <div className="bg-white rounded-2xl border border-yellow-200 p-6">
+        <h3 className="text-lg font-semibold mb-4">Basic Information</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <label className="block text-sm font-medium mb-2">Workshop Name <span className="text-red-500">*</span></label>
+            <input type="text" value={formData.workshop_Name} 
+              onChange={(e) => setFormData({...formData, workshop_Name: e.target.value})} 
+              className="w-full px-4 py-3 border border-yellow-200 rounded-xl" 
+              placeholder="Quick Fix Auto Center" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-2">
+              <Phone size={16} className="inline mr-1" />Phone
+            </label>
+            <input type="tel" value={formData.workshop_ContactPhone} 
+              onChange={(e) => setFormData({...formData, workshop_ContactPhone: e.target.value})} 
+              className="w-full px-4 py-3 border border-yellow-200 rounded-xl" 
+              placeholder="+966 50 123 4567" />
+          </div>
+          <div className="md:col-span-2">
+            <label className="block text-sm font-medium mb-2">
+              <MapPin size={16} className="inline mr-1" />Address
+            </label>
+            <input type="text" value={formData.workshop_Address} 
+              onChange={(e) => setFormData({...formData, workshop_Address: e.target.value})} 
+              className="w-full px-4 py-3 border border-yellow-200 rounded-xl" 
+              placeholder="Riyadh, Al Malqa District" />
+          </div>
+          <div className="md:col-span-2">
+            <label className="block text-sm font-medium mb-2">Description</label>
+            <textarea value={formData.workshop_Description} 
+              onChange={(e) => setFormData({...formData, workshop_Description: e.target.value})} 
+              className="w-full px-4 py-3 border border-yellow-200 rounded-xl" rows="3" 
+              placeholder="Professional auto service center..." />
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-yellow-200 p-6">
+        <h3 className="text-lg font-semibold mb-4">Social Media</h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-sm font-medium mb-2">Facebook</label>
+            <input type="url" value={formData.workshop_FaceBook} 
+              onChange={(e) => setFormData({...formData, workshop_FaceBook: e.target.value})} 
+              className="w-full px-4 py-3 border border-yellow-200 rounded-xl" 
+              placeholder="https://facebook.com/..." />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-2">Instagram</label>
+            <input type="text" value={formData.workshop_Instagram} 
+              onChange={(e) => setFormData({...formData, workshop_Instagram: e.target.value})} 
+              className="w-full px-4 py-3 border border-yellow-200 rounded-xl" 
+              placeholder="@yourhandle" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-2">Twitter</label>
+            <input type="text" value={formData.workshop_Twiter} 
+              onChange={(e) => setFormData({...formData, workshop_Twiter: e.target.value})} 
+              className="w-full px-4 py-3 border border-yellow-200 rounded-xl" 
+              placeholder="@yourhandle" />
+          </div>
+        </div>
+      </div>
+
+      <div className="flex justify-end gap-4">
+        <button onClick={() => onRefresh()} className="px-6 py-3 border border-gray-300 rounded-xl">Cancel</button>
+        <button onClick={handleSave} disabled={saving} 
+          className="px-8 py-3 bg-yellow-400 rounded-xl font-semibold disabled:opacity-50">
+          {saving ? 'Saving...' : (isNew ? 'Create Workshop' : 'Save Changes')}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+export default MechanicDashboard;
